@@ -927,31 +927,43 @@
 
         window.saveAppStateToFirebase = async function(manualTrigger = false) {
             AppState.isUserModified = true;
+            AppState.lastUpdated = Date.now();
+            
+            const jsonString = JSON.stringify(AppState);
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
-                renderDynamicElements();
-                
+                localStorage.setItem(STORAGE_KEY, jsonString);
+            } catch (e) {
+                console.warn("Storage lokal penuh:", e);
+            }
+            renderDynamicElements();
+
+            // Cek ukuran data agar tidak melebihi batas Firestore (1 MB = 1.048.576 bytes)
+            const sizeInBytes = new Blob([jsonString]).size;
+            if (sizeInBytes > 950000) {
+                alert("⚠️ Peringatan: Total ukuran data & gambar melebihi 950 KB (batas maksimal Firebase Firestore 1 MB).\n\nSolusi: Hapus beberapa foto di Galeri atau gunakan URL gambar online agar data bisa tersimpan permanen ke Cloud!");
+                return;
+            }
+
+            try {
                 if (db) {
                     await setDoc(doc(db, "website_settings", "general_config"), AppState);
-                    showToast('Sukses Disimpan!', 'Perubahan telah disimpan ke Firebase Cloud!');
+                    showToast('Sukses Disimpan!', 'Perubahan telah disimpan permanen ke Firebase Cloud!');
                 } else {
                     showToast('Tersimpan Lokal', 'Sistem offline, tersimpan di perangkat ini.');
                 }
             } catch (err) {
-                console.warn("Detail gagal menyimpan cloud:", err);
-                renderDynamicElements();
-                showToast('Tersimpan di Browser', 'Perubahan aman di browser Anda.');
+                console.error("Detail gagal menyimpan cloud:", err);
+                alert("Gagal menyimpan ke Firebase Cloud: " + err.message);
             }
         };
 
         async function loadAppStateFromFirebase() {
-            let hasLocalData = false;
+            let localData = null;
             const stored = localStorage.getItem(STORAGE_KEY);
             if (stored) {
                 try {
-                    const parsed = JSON.parse(stored);
-                    Object.assign(AppState, parsed);
-                    hasLocalData = true;
+                    localData = JSON.parse(stored);
+                    Object.assign(AppState, localData);
                 } catch(e) {
                     console.error("Gagal membaca storage lokal:", e);
                 }
@@ -964,12 +976,16 @@
                     const docSnap = await getDoc(docRef);
                     if (docSnap.exists()) {
                         const cloudData = docSnap.data();
-                        if (!hasLocalData || cloudData.isUserModified) {
+                        const localTime = (localData && localData.lastUpdated) ? localData.lastUpdated : 0;
+                        const cloudTime = cloudData.lastUpdated || 0;
+
+                        // Hanya timpa data lokal jika lokal kosong atau data Cloud lebih baru
+                        if (!localData || (cloudData.isUserModified && cloudTime >= localTime)) {
                             Object.assign(AppState, cloudData);
                             localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
                             renderDynamicElements();
                         }
-                    } else if (hasLocalData) {
+                    } else if (localData && localData.isUserModified) {
                         await setDoc(docRef, AppState);
                     }
                 } catch (err) {
@@ -978,7 +994,7 @@
             }
         }
 
-        function compressAndResizeImage(file, maxWidth = 800, quality = 0.6) {
+       function compressAndResizeImage(file, maxWidth = 550, quality = 0.45) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = function(event) {
