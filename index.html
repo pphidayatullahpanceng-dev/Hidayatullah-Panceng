@@ -240,7 +240,7 @@
                         </h4>
                     </div>
                     <p id="footer-desc-text" class="text-xs text-slate-100 leading-relaxed max-w-md">
-                        Alamat: Kec. Panceng, Kab. Gresik, Jawa Timur. Lembaga pendidikan Islam yang konsisten mencetak santri berkarakter Qur'ani, unggul, dan mandiri.
+                        Alamat: Kec. Panceng, Kab. Gresik, Jawa Timur. Lembaga pendidikan Islam yang dalam mencetak santri yang berkarakter Qur'ani, Leadership, dan Unggul.
                     </p>
                 </div>
                 
@@ -269,7 +269,7 @@
                     <div class="grid grid-cols-2 gap-2 text-xs text-white font-medium">
                         <a href="#beranda" class="text-white hover:underline transition-colors">Beranda</a>
                         <a href="#profil" class="text-white hover:underline transition-colors">Profil</a>
-                        <button onclick="openPsbModal()" class="text-left text-white font-bold hover:underline transition-colors">SPMB / PSB</button>
+                        <button onclick="openPsbModal()" class="text-left text-white font-bold hover:underline transition-colors">PSB</button>
                         <a href="#pendidikan" class="text-white hover:underline transition-colors">Pendidikan</a>
                         <a href="#program" class="text-white hover:underline transition-colors">Program</a>
                         <a href="#galeri" class="text-white hover:underline transition-colors">Galeri</a>
@@ -584,8 +584,8 @@
             <h3 id="edu-modal-title" class="font-bold text-slate-900 text-base mb-4">Tambah Unit Pendidikan</h3>
             <form onsubmit="handleSaveEdu(event)" class="space-y-3 text-xs">
                 <input type="hidden" id="edit-edu-id">
-                <div><label class="block font-semibold mb-1">Nama Unit *</label><input type="text" id="edu-name-input" required placeholder="Contoh: MA / SMA Pesantren" class="w-full border rounded px-3 py-2"></div>
-                <div><label class="block font-semibold mb-1">Tag / Category *</label><input type="text" id="edu-tag-input" required placeholder="Contoh: Boarding" class="w-full border rounded px-3 py-2"></div>
+                <div><label class="block font-semibold mb-1">Nama Unit *</label><input type="text" id="edu-name-input" required placeholder="SMK Darul Hijrah Panceng" class="w-full border rounded px-3 py-2"></div>
+                <div><label class="block font-semibold mb-1">Tag / Category *</label><input type="text" id="edu-tag-input" required placeholder="Boarding" class="w-full border rounded px-3 py-2"></div>
                 <div><label class="block font-semibold mb-1">Icon FontAwesome Class</label><input type="text" id="edu-icon-input" placeholder="fa-school" class="w-full border rounded px-3 py-2"></div>
                 <div>
                     <label class="block font-semibold mb-1">Atau Upload Gambar Icon Custom (File / URL)</label>
@@ -687,7 +687,7 @@
             <div class="bg-theme-primary text-white p-5 flex items-center justify-between">
                 <div>
                     <h3 class="font-extrabold text-lg sm:text-xl">Penerimaan Santri Baru (PSB)</h3>
-                    <p class="text-xs text-slate-100">T.A. 2027/2028 | SMA Pesantren Hidayatullah Panceng</p>
+                    <p class="text-xs text-slate-100">T.A. 2027/2028 | SMK Darul Hijrah Panceng</p>
                 </div>
                 <button onclick="closePsbModal()" class="text-white hover:text-amber-300 text-2xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -720,7 +720,7 @@
                         <div>
                             <label class="block font-semibold mb-1">Pilihan Jenjang *</label>
                             <select id="psb-unit" required class="w-full border rounded-lg px-3 py-2 bg-slate-50">
-                                <option value="SMA / Sederajat (Tahfidz dan Boarding)" selected>SMA / Sederajat (Tahfidz dan Boarding)</option>
+                                <option value="SMK Darul Hijrah Panceng" selected>SMK Darul Hijrah Panceng</option>
                             </select>
                         </div>
                         <div>
@@ -873,7 +873,7 @@
                 { id: 1, name: "RA / TK Islam", tag: "Usia Dini", icon: "fa-shapes", customImg: "", desc: "Mengenalkan nilai-nilai Islam, doa harian, adab sopan santun, serta pembentukan karakter positif sejak dini." },
                 { id: 2, name: "MI / SD Islam Terpadu", tag: "Dasar", icon: "fa-school", customImg: "", desc: "Memadukan pelajaran umum dan pesantren. Menekankan baca Al-Qur'an tartil, shalat, dan matematika dasar." },
                 { id: 3, name: "MTs / SMP Pesantren", tag: "Boarding", icon: "fa-book-open-reader", customImg: "", desc: "Pendidikan berasrama (boarding system) menempa kemandirian santri, hafalan Al-Qur'an, dan Bahasa Arab." },
-                { id: 4, name: "MA / SMA Pesantren", tag: "Boarding", icon: "fa-user-graduate", customImg: "", desc: "Mempersiapkan santri menuju perguruan tinggi PTN/PTS/Timteng dengan integritas ulum syar'i & sains." },
+                { id: 4, name: "SMK Darul Hijrah Panceng", tag: "Boarding", icon: "fa-user-graduate", customImg: "", desc: "Mempersiapkan santri menuju perguruan tinggi PTN/PTS/Timteng dengan integritas ulum syar'i & sains." },
                 { id: 5, name: "Takhassus Tahfizh 30 Juz", tag: "Program Khusus", icon: "fa-quran", customImg: "", desc: "Karantina hafalan Al-Qur'an intensif bagi santri yang berfokus menyelesaikan setoran 30 Juz mutqin." }
             ],
             programs: [
@@ -1260,7 +1260,7 @@
                         <h4 class="font-bold text-slate-900 text-base">${unit.name}</h4>
                         <p class="text-xs text-slate-600 leading-relaxed">${unit.desc}</p>
                         <button onclick="openPsbModal()" class="text-xs font-bold text-theme-primary hover:underline inline-flex items-center gap-1 pt-1">
-                            Daftar Unit Ini <i class="fa-solid fa-arrow-right"></i>
+                            Daftar Sekolah Ini <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
                 `;
