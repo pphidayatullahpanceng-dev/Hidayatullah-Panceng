@@ -558,7 +558,7 @@
                 <div id="admin-tab-psb" class="admin-tab-content space-y-4 hidden">
                     <h4 class="font-bold text-slate-800 text-sm border-b pb-2">Brosur & Dokumen Pendaftaran</h4>
                     <div>
-                        <label class="block font-semibold mb-1">File Brosur PSB (Upload PDF / DOC / JPG - Maks 600 KB)</label>
+                        <label class="block font-semibold mb-1">File Brosur PSB (Upload PDF / DOC / JPG)</label>
                         <input type="file" accept=".pdf,.doc,.docx,image/*" onchange="handleBrochureFileUpload(this)" class="w-full border p-2 rounded text-xs bg-white">
                     </div>
                     <div>
@@ -779,14 +779,14 @@
     </div>
 
     <div id="toast" class="fixed top-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-2xl transform translate-x-72 transition-transform duration-300 flex items-center gap-3">
-        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+        <i class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
         <div>
             <h5 id="toast-title" class="font-bold">Berhasil!</h5>
             <p id="toast-desc" class="text-[11px] text-slate-300">Data telah diperbarui.</p>
         </div>
     </div>
 
-    <!-- JavaScript Integration -->
+    <!-- JavaScript Integration (Refactored: news & gallery dipisah ke koleksi Firestore sendiri) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
         import { 
@@ -914,99 +914,92 @@
             safeText('theme-color-hex', AppState.themeColor || '#006f79');
         }
 
-        function showToast(title, desc, isError = false) {
+        function showToast(title, desc) {
             safeText('toast-title', title);
             safeText('toast-desc', desc);
             const toast = document.getElementById('toast');
-            const icon = document.getElementById('toast-icon');
-            if (icon) {
-                icon.className = isError 
-                    ? "fa-solid fa-triangle-exclamation text-rose-400 text-base" 
-                    : "fa-solid fa-circle-check text-emerald-400 text-base";
-            }
             if (toast) {
                 toast.classList.remove('translate-x-72');
-                setTimeout(() => { toast.classList.add('translate-x-72'); }, isError ? 5000 : 3000);
+                setTimeout(() => { toast.classList.add('translate-x-72'); }, 3000);
             }
         }
 
+        // 1. SIMPAN PENGATURAN UMUM (tanpa news & gallery agar selalu ringan < 50 KB)
         window.saveAppStateToFirebase = async function(manualTrigger = false) {
             AppState.isUserModified = true;
             AppState.lastUpdated = Date.now();
-            
-            const jsonString = JSON.stringify(AppState);
-            const sizeInBytes = new Blob([jsonString]).size;
-            const sizeInKB = Math.round(sizeInBytes / 1024);
 
-            if (sizeInBytes > 950000) {
-                const msg = `Total ukuran data saat ini ${sizeInKB} KB (melebihi batas aman 950 KB Firebase Firestore).\n\nSolusi: Hapus beberapa foto yang di-upload langsung di Galeri/Berita atau ganti menggunakan link URL online (ImgBB / Google Drive).`;
-                showToast('Gagal Simpan Cloud!', `Data terlalu besar (${sizeInKB} KB / maks 950 KB).`, true);
-                alert("⚠️ PERINGATAN UKURAN DATA:\n" + msg);
-                return;
-            }
+            const { gallery, news, ...configOnly } = AppState;
 
             try {
-                localStorage.setItem(STORAGE_KEY, jsonString);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
             } catch (e) {
-                console.warn("Storage lokal penuh:", e);
-                showToast('Storage Lokal Penuh', 'Gunakan URL gambar online agar tidak penuh.', true);
+                console.warn("Storage lokal penuh (abaikan jika sudah pakai Firestore):", e);
             }
-
             renderDynamicElements();
 
             try {
                 if (db) {
-                    await setDoc(doc(db, "website_settings", "general_config"), AppState);
-                    showToast('Sukses Disimpan!', `Tersimpan permanen ke Cloud (${sizeInKB} KB).`);
+                    await setDoc(doc(db, "website_settings", "general_config"), configOnly);
+                    if (manualTrigger) {
+                        showToast('Sukses Disimpan!', 'Pengaturan website disimpan ke Firebase Cloud!');
+                    }
                 } else {
                     showToast('Tersimpan Lokal', 'Sistem offline, tersimpan di perangkat ini.');
                 }
             } catch (err) {
                 console.error("Detail gagal menyimpan cloud:", err);
-                showToast('Gagal Simpan Cloud!', err.message, true);
-                alert("Gagal menyimpan ke Firebase Cloud:\n" + err.message);
+                alert("Gagal menyimpan ke Firebase Cloud: " + err.message);
             }
         };
 
+        // 2. MUAT DATA DARI 3 KOLEKSI TERPISAH: general_config, news, dan gallery
         async function loadAppStateFromFirebase() {
-            let localData = null;
             const stored = localStorage.getItem(STORAGE_KEY);
             if (stored) {
                 try {
-                    localData = JSON.parse(stored);
-                    Object.assign(AppState, localData);
+                    Object.assign(AppState, JSON.parse(stored));
                 } catch(e) {
                     console.error("Gagal membaca storage lokal:", e);
                 }
             }
             renderDynamicElements();
 
-            if (db) {
-                try {
-                    const docRef = doc(db, "website_settings", "general_config");
-                    const docSnap = await getDoc(docRef);
-                    if (docSnap.exists()) {
-                        const cloudData = docSnap.data();
-                        const localTime = (localData && localData.lastUpdated) ? localData.lastUpdated : 0;
-                        const cloudTime = cloudData.lastUpdated || 0;
+            if (!db) return;
 
-                        if (!localData || (cloudData.isUserModified && cloudTime >= localTime)) {
-                            Object.assign(AppState, cloudData);
-                            try {
-                                localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
-                            } catch(e) {}
-                            renderDynamicElements();
-                        }
-                    } else if (localData && localData.isUserModified) {
-                        await setDoc(docRef, AppState);
-                    }
-                } catch (err) {
-                    console.warn("Menggunakan data lokal browser:", err);
+            try {
+                const docSnap = await getDoc(doc(db, "website_settings", "general_config"));
+                if (docSnap.exists()) {
+                    const cloudConfig = docSnap.data();
+                    delete cloudConfig.news;
+                    delete cloudConfig.gallery;
+                    Object.assign(AppState, cloudConfig);
                 }
+
+                const newsSnap = await getDocs(query(collection(db, "news"), orderBy("id", "desc")));
+                if (!newsSnap.empty) {
+                    AppState.news = newsSnap.docs.map(d => ({ docId: d.id, ...d.data() }));
+                } else {
+                    AppState.news = [];
+                }
+
+                const galSnap = await getDocs(query(collection(db, "gallery"), orderBy("id", "desc")));
+                if (!galSnap.empty) {
+                    AppState.gallery = galSnap.docs.map(d => ({ docId: d.id, ...d.data() }));
+                } else {
+                    AppState.gallery = [];
+                }
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
+                } catch (e) {}
+                renderDynamicElements();
+            } catch (err) {
+                console.warn("Gagal memuat dari Firestore, menggunakan cache lokal:", err);
             }
         }
 
-        function compressAndResizeImage(file, maxWidth = 500, quality = 0.4) {
+        function compressAndResizeImage(file, maxWidth = 550, quality = 0.45) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = function(event) {
@@ -1102,7 +1095,7 @@
                         renderAdminData();
                         showToast('Restore Berhasil!', 'Data website diperbarui.');
                     } catch (err) {
-                        showToast('File Gagal', 'Format file backup JSON tidak valid.', true);
+                        showToast('File Gagal', 'Format file backup JSON tidak valid.');
                     }
                 };
                 reader.readAsText(input.files[0]);
@@ -1167,18 +1160,24 @@
                             link: p.link || '#'
                         };
                     });
+
+                    if (db) {
+                        for (const item of fetchedNews) {
+                            await setDoc(doc(db, "news", String(item.id)), item);
+                        }
+                    }
                     
                     AppState.news = fetchedNews;
                     AppState.blogspotUrl = `https://${host}`;
-                    window.saveAppStateToFirebase(true);
+                    window.saveAppStateToFirebase(false);
                     renderAdminData();
                     showToast('Sinkronisasi Berhasil!', `${fetchedNews.length} berita tersimpan.`);
                 } else {
-                    showToast('WP Belum Terkoneksi', 'Situs WordPress belum diatur ke Public.', true);
+                    showToast('WP Belum Terkoneksi', 'Situs WordPress belum diatur ke Public.');
                 }
             } catch (err) {
                 console.error(err);
-                showToast('Koneksi Gagal', 'Gagal terhubung ke WordPress API.', true);
+                showToast('Koneksi Gagal', 'Gagal terhubung ke WordPress API.');
             }
         };
 
@@ -1388,11 +1387,11 @@
             
             const oldHash = await hashPassword(oldP);
             if (oldHash !== AppState.adminPassHash) {
-                showToast('Gagal', 'Kata sandi lama salah!', true);
+                showToast('Gagal', 'Kata sandi lama salah!');
                 return;
             }
             if (!newP || newP.length < 4) {
-                showToast('Gagal', 'Kata sandi baru minimal 4 karakter.', true);
+                showToast('Gagal', 'Kata sandi baru minimal 4 karakter.');
                 return;
             }
             
@@ -1541,7 +1540,7 @@
                 }
             } catch (error) {
                 console.error("Gagal menyimpan ke Firestore:", error);
-                showToast('Gagal Mengirim', 'Terjadi kesalahan sistem, silakan coba lagi.', true);
+                showToast('Gagal Mengirim', 'Terjadi kesalahan sistem, silakan coba lagi.');
             }
         };
 
@@ -1596,7 +1595,7 @@
                     showToast('Dihapus', 'Data pendaftar berhasil dihapus.');
                     window.loadAdminSubmissions();
                 } catch (error) {
-                    showToast('Gagal', 'Gagal menghapus data dari database.', true);
+                    showToast('Gagal', 'Gagal menghapus data dari database.');
                 }
             }
         };
@@ -1647,12 +1646,11 @@
         window.handleLogoUpload = async function(input) {
             if (input.files && input.files[0]) {
                 try {
-                    showToast('Memproses Logo...', 'Sedang mengompres gambar logo...');
-                    const compressed = await compressAndResizeImage(input.files[0], 350, 0.6);
+                    const compressed = await compressAndResizeImage(input.files[0], 400, 0.7);
                     AppState.customLogoUrl = compressed;
                     window.saveAppStateToFirebase(true);
                 } catch (e) {
-                    showToast('Gagal Upload', 'Tidak dapat memproses file gambar logo.', true);
+                    showToast('Gagal Upload', 'Tidak dapat memproses file gambar logo.');
                 }
             }
         };
@@ -1660,32 +1658,23 @@
         window.handleImageUpload = async function(input, targetInputId) {
             if (input.files && input.files[0]) {
                 try {
-                    showToast('Memproses Gambar...', 'Mohon tunggu sebentar...');
-                    const compressed = await compressAndResizeImage(input.files[0], 500, 0.4);
+                    const compressed = await compressAndResizeImage(input.files[0], 800, 0.6);
                     safeValue(targetInputId, compressed);
-                    showToast('Gambar Siap!', 'Silakan klik tombol Simpan.');
                 } catch(e) {
-                    showToast('Gagal Upload', 'Tidak dapat memproses file gambar.', true);
+                    showToast('Gagal Upload', 'Tidak dapat memproses file gambar.');
                 }
             }
         };
 
         window.handleBrochureFileUpload = function(input) {
             if (input.files && input.files[0]) {
-                const file = input.files[0];
-                if (file.size > 600 * 1024) {
-                    showToast('File Terlalu Besar!', 'Maksimal 600 KB. Upload ke Google Drive lalu tempel link-nya.', true);
-                    alert('⚠️ Ukuran file brosur lebih dari 600 KB.\nUpload file ke Google Drive (ubah akses menjadi Publik) lalu tempel link-nya ke kolom URL Brosur Online.');
-                    input.value = '';
-                    return;
-                }
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     AppState.brochureUrl = e.target.result;
                     safeValue('input-brochure-url', e.target.result);
                     window.saveAppStateToFirebase(true);
                 };
-                reader.readAsDataURL(file);
+                reader.readAsDataURL(input.files[0]);
             }
         };
 
@@ -1764,6 +1753,7 @@
         window.editProg = (id) => { const p = AppState.programs.find(x => x.id === id); if (p) window.openProgModal(p); };
         window.deleteProg = (id) => { AppState.programs = AppState.programs.filter(p => p.id !== id); window.saveAppStateToFirebase(true); renderAdminData(); };
 
+        // 3. SIMPAN & HAPUS BERITA LANGSUNG KE KOLEKSI FIRESTORE "news"
         window.openNewsModal = (editItem = null) => {
             safeValue('edit-news-id', editItem ? editItem.id : '');
             safeValue('news-title-input', editItem ? editItem.title : '');
@@ -1777,12 +1767,14 @@
         };
         window.closeNewsModal = () => document.getElementById('crud-news-modal').classList.add('hidden');
 
-        window.handleSaveNews = function(e) {
+        window.handleSaveNews = async function(e) {
             e.preventDefault();
-            const id = document.getElementById('edit-news-id').value;
+            const idVal = document.getElementById('edit-news-id').value;
+            const itemId = idVal ? parseInt(idVal) : Date.now();
             const rawImg = document.getElementById('news-img-input').value;
+
             const newItem = {
-                id: id ? parseInt(id) : Date.now(),
+                id: itemId,
                 title: document.getElementById('news-title-input').value,
                 cat: document.getElementById('news-cat-input').value,
                 date: document.getElementById('news-date-input').value,
@@ -1790,20 +1782,53 @@
                 summary: document.getElementById('news-summary-input').value,
                 content: document.getElementById('news-content-input').value
             };
-            if (id) {
-                const idx = AppState.news.findIndex(n => n.id === parseInt(id));
-                if (idx !== -1) AppState.news[idx] = newItem;
-            } else {
-                AppState.news.unshift(newItem);
+
+            try {
+                if (db) {
+                    await setDoc(doc(db, "news", String(itemId)), newItem);
+                }
+
+                if (idVal) {
+                    const idx = AppState.news.findIndex(n => n.id === itemId);
+                    if (idx !== -1) AppState.news[idx] = newItem;
+                } else {
+                    AppState.news.unshift(newItem);
+                }
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
+                } catch (err) {}
+
+                renderDynamicElements();
+                renderAdminData();
+                closeNewsModal();
+                showToast('Berhasil!', 'Berita berhasil disimpan ke Firestore.');
+            } catch (err) {
+                console.error("Gagal simpan berita:", err);
+                alert("Gagal menyimpan berita (pastikan ukuran gambar < 900 KB): " + err.message);
             }
-            window.saveAppStateToFirebase(true);
-            renderAdminData();
-            closeNewsModal();
         };
 
         window.editNews = (id) => { const n = AppState.news.find(x => x.id === id); if (n) window.openNewsModal(n); };
-        window.deleteNews = (id) => { AppState.news = AppState.news.filter(n => n.id !== id); window.saveAppStateToFirebase(true); renderAdminData(); };
+        window.deleteNews = async function(id) {
+            if (!confirm("Hapus berita ini?")) return;
+            try {
+                if (db) {
+                    await deleteDoc(doc(db, "news", String(id)));
+                }
+                AppState.news = AppState.news.filter(n => n.id !== id);
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
+                } catch (err) {}
+                renderDynamicElements();
+                renderAdminData();
+                showToast('Dihapus', 'Berita berhasil dihapus.');
+            } catch (err) {
+                alert("Gagal menghapus berita: " + err.message);
+            }
+        };
 
+        // 4. SIMPAN & HAPUS GALERI LANGSUNG KE KOLEKSI FIRESTORE "gallery"
         window.openGalModal = () => {
             safeValue('edit-gal-id', '');
             safeValue('gal-title-input', '');
@@ -1813,25 +1838,54 @@
         };
         window.closeGalModal = () => document.getElementById('crud-gal-modal').classList.add('hidden');
 
-        window.handleSaveGal = function(e) {
+        window.handleSaveGal = async function(e) {
             e.preventDefault();
+            const itemId = Date.now();
             const rawImg = document.getElementById('gal-img-input').value;
+
             const newItem = {
-                id: Date.now(),
+                id: itemId,
                 title: document.getElementById('gal-title-input').value,
                 cat: document.getElementById('gal-cat-input').value,
                 img: getValidImageUrl(rawImg)
             };
-            AppState.gallery.unshift(newItem);
-            window.saveAppStateToFirebase(true);
-            renderAdminData();
-            closeGalModal();
+
+            try {
+                if (db) {
+                    await setDoc(doc(db, "gallery", String(itemId)), newItem);
+                }
+
+                AppState.gallery.unshift(newItem);
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
+                } catch (err) {}
+
+                renderDynamicElements();
+                renderAdminData();
+                closeGalModal();
+                showToast('Berhasil!', 'Foto galeri berhasil disimpan ke Firestore.');
+            } catch (err) {
+                console.error("Gagal simpan foto:", err);
+                alert("Gagal menyimpan foto (pastikan ukuran gambar < 900 KB): " + err.message);
+            }
         };
 
-        window.deleteGal = (id) => { 
-            AppState.gallery = AppState.gallery.filter(g => g.id !== id); 
-            window.saveAppStateToFirebase(true); 
-            renderAdminData(); 
+        window.deleteGal = async function(id) {
+            if (!confirm("Hapus foto ini?")) return;
+            try {
+                if (db) {
+                    await deleteDoc(doc(db, "gallery", String(id)));
+                }
+                AppState.gallery = AppState.gallery.filter(g => g.id !== id);
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(AppState));
+                } catch (err) {}
+                renderDynamicElements();
+                renderAdminData();
+                showToast('Dihapus', 'Foto berhasil dihapus.');
+            } catch (err) {
+                alert("Gagal menghapus foto: " + err.message);
+            }
         };
 
         window.openLightbox = function(imgUrl) {
@@ -1845,6 +1899,7 @@
             if (menu) menu.classList.toggle('hidden');
         };
 
+        // Muat data saat halaman dibuka
         loadAppStateFromFirebase();
     </script>
 </body>
