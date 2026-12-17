@@ -310,7 +310,7 @@
             <div class="bg-slate-900 text-white p-3 sm:p-4 flex items-center justify-between border-b border-slate-800">
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-sliders text-amber-400"></i>
-                    <h3 class="font-bold text-xs sm:text-base">Portal Admin CMS (Tersinkronisasi Firebase)</h3>
+                    <h3 class="font-bold text-xs sm:text-base">Portal Admin CMS</h3>
                 </div>
                 <div class="flex items-center gap-2">
                     <button onclick="saveAppStateToFirebase(true)" title="Simpan Permanen Ke Firebase Cloud" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs px-3 py-1.5 rounded font-bold flex items-center gap-1 shadow-md">
@@ -674,13 +674,13 @@
                 <div>
                     <label class="block font-semibold mb-1">File Foto (Bisa pilih lebih dari 1 foto sekaligus)</label>
                     <div class="flex gap-2">
-                        <input type="text" id="gal-img-input" placeholder="https://... (opsional jika upload file)" class="w-full border rounded px-3 py-2">
+                        <input type="text" id="gal-img-input" placeholder="" class="w-full border rounded px-3 py-2">
                         <label class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-2 rounded font-bold cursor-pointer whitespace-nowrap">
                             Upload
                             <input type="file" accept="image/*" multiple onchange="handleMultiGalUpload(this)" class="hidden">
                         </label>
                     </div>
-                    <p class="text-[10px] text-slate-500 mt-1">*Otomatis dikompres agar aman tersimpan di Firebase (disarankan maks. 5–6 foto per album).</p>
+                    <p class="text-[10px] text-slate-500 mt-1"></p>
                     <div id="gal-preview-list" class="grid grid-cols-4 gap-2 mt-2"></div>
                 </div>
                 <button type="submit" class="w-full bg-theme-primary text-white font-bold py-2.5 rounded-lg hover:opacity-90">Simpan Foto Galeri</button>
@@ -893,7 +893,7 @@
             aboutText2: "Melalui lingkungan bertradisi Islami yang asri dan kondusif, setiap santri dibimbing untuk menjadi pribadi yang teguh dalam aqidah, tertib dalam ibadah, anggun dalam akhlak, serta unggul dalam prestasi akademik.",
             visionText: `"Menjadi Pesantren Unggul dalam Mencetak Generasi Qur'ani, Berilmu, Berkarakter, dan Berdaya Saing."`,
             missionText: "Menyelenggarakan pendidikan Islam terpadu berlandaskan Al-Qur'an dan As-Sunnah.\nMembina aqidah yang lurus, ibadah yang tertib, dan akhlakul karimah.\nMengembangkan kepemimpinan, kemandirian, dan kewirausahaan santri.",
-            footerDesc: "Alamat: Kec. Panceng, Kab. Gresik, Jawa Timur. Lembaga pendidikan Islam yang konsisten mencetak santri berkarakter Qur'ani, unggul, dan mandiri.",
+            footerDesc: "Alamat: Kec. Panceng, Kab. Gresik, Jawa Timur. Lembaga pendidikan Islam yang dalam mencetak santri yang berkarakter Qur'ani, leadership, dan unggul.",
             footerCopyright: "© 2026 Pondok Pesantren Hidayatullah Panceng. All Rights Reserved.",
             eduUnits: [
                 { id: 1, name: "RA / TK Islam", tag: "Usia Dini", icon: "fa-shapes", customImg: "", desc: "Mengenalkan nilai-nilai Islam, doa harian, adab sopan santun, serta pembentukan karakter positif sejak dini." },
